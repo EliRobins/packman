@@ -6,7 +6,7 @@ pub const ERR_COLOR: &str = "\x1b[31m";
 macro_rules! color {
     ( $($x:expr),* ) => {
         {
-            print!("{}", crate::logging::LOG_COLOR);
+            print!("{}", $crate::logging::LOG_COLOR);
             print!($($x)*);
             print!("\x1b[0m");
         }
@@ -17,8 +17,8 @@ macro_rules! color {
 macro_rules! log {
     ( $($x:expr),* ) => {
         {
-            print!("{}", crate::logging::LOG_COLOR);
-            print!("{}", crate::logging::SIGNATURE);
+            print!("{}", $crate::logging::LOG_COLOR);
+            print!("{}", $crate::logging::SIGNATURE);
             print!($($x)*);
             print!("\x1b[0m");
         }
@@ -29,8 +29,8 @@ macro_rules! log {
 macro_rules! logln {
     ( $($x:expr),* ) => {
         {
-            print!("{}", crate::logging::LOG_COLOR);
-            print!("{}", crate::logging::SIGNATURE);
+            print!("{}", $crate::logging::LOG_COLOR);
+            print!("{}", $crate::logging::SIGNATURE);
             print!($($x)*);
             println!("\x1b[0m");
         }
@@ -41,8 +41,8 @@ macro_rules! logln {
 macro_rules! elog {
     ( $($x:expr),* ) => {
         {
-            eprint!("{}", crate::logging::ERR_COLOR);
-            eprint!("{}", crate::logging::SIGNATURE);
+            eprint!("{}", $crate::logging::ERR_COLOR);
+            eprint!("{}", $crate::logging::SIGNATURE);
             eprint!($($x)*);
             eprint!("\x1b[0m");
         }
@@ -53,8 +53,8 @@ macro_rules! elog {
 macro_rules! elogln {
     ( $($x:expr),* ) => {
         {
-            eprint!("{}", crate::logging::ERR_COLOR);
-            eprint!("{}", crate::logging::SIGNATURE);
+            eprint!("{}", $crate::logging::ERR_COLOR);
+            eprint!("{}", $crate::logging::SIGNATURE);
             eprint!($($x)*);
             eprintln!("\x1b[0m");
         }

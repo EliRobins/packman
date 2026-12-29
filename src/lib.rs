@@ -28,7 +28,7 @@ pub fn run(config: Config) -> Result<(), Error> {
         update()?
     }
     install(to_install)?;
-    if config.list_uninstall { list_uninstall(to_uninstall.iter(), to_uninstall.len() == 0); } 
+    if config.list_uninstall { list_uninstall(to_uninstall.iter(), to_uninstall.is_empty()); } 
     if !config.forbid_uninstall { uninstall(to_uninstall)?; }
 
     Ok(())
@@ -40,7 +40,7 @@ fn update() -> Result<(), Error> {
 
     let exit_code = pacman.status()
         .map_err(|_| Error::FailedInstall(None))?
-        .code().ok_or_else(|| Error::FailedInstall(None))?;
+        .code().ok_or(Error::FailedInstall(None))?;
     if exit_code != 0 {
         return Err(Error::FailedInstall(Some(exit_code)));
     }
@@ -75,9 +75,9 @@ fn list_uninstall<'a>(packages: impl Iterator<Item = &'a String>, empty: bool) {
 }
 
 fn install(packages: Vec<String>) -> Result<(), Error> {
-    list_install(packages.iter(), packages.len() == 0);
+    list_install(packages.iter(), packages.is_empty());
 
-    if packages.len() == 0 {
+    if packages.is_empty() {
         return Ok(());
     }
 
@@ -90,7 +90,7 @@ fn install(packages: Vec<String>) -> Result<(), Error> {
 
     let exit_code = pacman.status()
         .map_err(|_| Error::FailedInstall(None))?
-        .code().ok_or_else(|| Error::FailedInstall(None))?;
+        .code().ok_or(Error::FailedInstall(None))?;
     if exit_code != 0 {
         return Err(Error::FailedInstall(Some(exit_code)));
     }
@@ -99,9 +99,9 @@ fn install(packages: Vec<String>) -> Result<(), Error> {
 }
 
 fn uninstall(packages: Vec<String>) -> Result<(), Error> {
-    list_uninstall(packages.iter(), packages.len() == 0);
+    list_uninstall(packages.iter(), packages.is_empty());
 
-    if packages.len() == 0 {
+    if packages.is_empty() {
         return Ok(());
     }
 
@@ -113,7 +113,7 @@ fn uninstall(packages: Vec<String>) -> Result<(), Error> {
 
     let exit_code = pacman.status()
         .map_err(|_| Error::FailedUninstall(None))?
-        .code().ok_or_else(|| Error::FailedUninstall(None))?;
+        .code().ok_or(Error::FailedUninstall(None))?;
     if exit_code != 0 {
         return Err(Error::FailedUninstall(Some(exit_code)));
     }
@@ -186,7 +186,7 @@ fn process_package_list<'a>(packages_lines: impl Iterator<Item = &'a str>) -> Re
     let mut packages = packages_lines.map(|str| {
         let mut words = str.split(' ');
         words.next()
-    }).collect::<Option<Vec<&str>>>().ok_or_else(|| Error::InvalidPackageList)?;
+    }).collect::<Option<Vec<&str>>>().ok_or(Error::InvalidPackageList)?;
     packages.sort();
     Ok(packages.into_iter().map(str::to_string).collect())
 }
@@ -195,9 +195,9 @@ fn get_pacman_packages() -> Result<Vec<String>, Error> {
     let mut pacman = process::Command::new("pacman");
     pacman.arg("-Qe");
     let pacman_bytes = pacman.output().map_err(|_| Error::PacmanNotInstalled)?.stdout;
-    let pacman_string = String::from_utf8(pacman_bytes).map_err(|_| Error::InvalidUTF8)?;
+    let pacman_string = String::from_utf8(pacman_bytes).map_err(|_| Error::InvalidUtf8)?;
     let pacman_lines = pacman_string.lines();
-    Ok(process_package_list(pacman_lines)?)
+    process_package_list(pacman_lines)
 }
 
 fn get_file_packages(config_directory: &Path, recursive: bool) -> Result<Vec<String>, Error> {
@@ -220,7 +220,7 @@ fn get_file_packages(config_directory: &Path, recursive: bool) -> Result<Vec<Str
             let file_contents = fs::read_to_string(path)
                 .map_err(|_| Error::FileError)?;
             let file_lines = file_contents.lines()
-                .filter(|line| *line != "")
+                .filter(|line| !line.is_empty())
                 .filter(|line| !line.starts_with("#"))
                 .map(str::trim)
                 .map(str::to_string);
@@ -228,12 +228,12 @@ fn get_file_packages(config_directory: &Path, recursive: bool) -> Result<Vec<Str
         }
     }
 
-    Ok(process_package_list(package_list.iter().map(|str| &**str))?)
+    process_package_list(package_list.iter().map(|str| &**str))
 }
 
 pub enum Error {
     PacmanNotInstalled,
-    InvalidUTF8,
+    InvalidUtf8,
     DirectoryNotFound,
     EmptyDirectory,
     FileError,
@@ -249,7 +249,7 @@ impl Error {
     pub fn print(&self) {
         let message = match &self {
             Error::PacmanNotInstalled => "Pacman is not installed.".to_string(),
-            Error::InvalidUTF8 => "The output of pacman -Qe was not valid UTF-8, unable to parse.".to_string(),
+            Error::InvalidUtf8 => "The output of pacman -Qe was not valid UTF-8, unable to parse.".to_string(),
             Error::DirectoryNotFound => "The inputted directory was not found. Check that you entered the right location.".to_string(),
             Error::EmptyDirectory => "The inputted directory is empty.".to_string(),
             Error::FileError => "Finding the packages files failed.".to_string(),
@@ -257,11 +257,11 @@ impl Error {
             Error::NoExitCode => "Pacman exited without an error code.".to_string(),
             Error::FailedInstall(exit_code) => match exit_code {
                 Some(code) => format!("Pacman failed to install packages with exit code {code}."),
-                None => format!("Pacman failed to install packages"),
+                None => "Pacman failed to install packages".to_string(),
             },
             Error::FailedUninstall(exit_code) => match exit_code {
                 Some(code) => format!("Pacman failed to uninstall packages with exit code {code}."),
-                None => format!("Pacman failed to uninstall packages"),
+                None => "Pacman failed to uninstall packages".to_string(),
             },
             Error::InvalidArg(arg) => format!("Invalid argument {arg}"),
             Error::ProvideDirectory => "Please provide the configuration directory with the -d or --config-directory flag.".to_string(),
@@ -297,7 +297,7 @@ impl Config {
             };
 
             if arg.starts_with("--") {
-                if arg == "--config-directory" { config_directory = args.next().ok_or_else(|| Error::ProvideDirectory)? }
+                if arg == "--config-directory" { config_directory = args.next().ok_or(Error::ProvideDirectory)? }
                 else if arg == "--upgrade" { upgrade_system = true; }
                 else if arg == "--forbid-uninstall" { forbid_uninstall = true; }
                 else if arg == "--list-uninstall" { list_uninstall = true; }
@@ -308,7 +308,7 @@ impl Config {
                 for flag in arg.chars() {
                     match flag {
                         '-' => (), // Skip the initial character
-                        'd' => config_directory = args.next().ok_or_else(|| Error::ProvideDirectory)?,
+                        'd' => config_directory = args.next().ok_or(Error::ProvideDirectory)?,
                         'u' => upgrade_system = true,
                         'f' => forbid_uninstall = true,
                         'l' => list_uninstall = true,
